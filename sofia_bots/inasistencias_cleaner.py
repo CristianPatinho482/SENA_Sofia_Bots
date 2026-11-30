@@ -532,7 +532,12 @@ class LimpiadorInasistenciasFSM:
         )
         os.close(fd)
         try:
-            df_limpio.to_excel(temporal, index=False, engine="openpyxl")
+            df_limpio.to_excel(
+                temporal,
+                index=False,
+                engine="openpyxl",
+                sheet_name="Inasistencias",
+            )
             _reemplazar_archivo(Path(temporal), destino)
         finally:
             try:

@@ -71,6 +71,8 @@ class TestIntegracionLimpieza(unittest.TestCase):
 
         self.assertEqual(resultado, reporte)
         self.assertTrue(reporte.read_bytes().startswith(b"PK\x03\x04"))
+        with pd.ExcelFile(reporte) as libro:
+            self.assertEqual(libro.sheet_names, ["Inasistencias"])
         df = pd.read_excel(reporte, engine="openpyxl")
         self.assertEqual(list(df.columns), COLUMNAS_SALIDA)
         self.assertEqual(len(df), 2)

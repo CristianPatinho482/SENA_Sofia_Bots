@@ -375,7 +375,7 @@ def clasificar_justificacion(valor: Any, es_retardo_texto: bool) -> dict[str, An
 # ---------------------------------------------------------------------------
 def main() -> None:
     print(f"Leyendo {RAW}")
-    df = pd.read_excel(RAW, sheet_name="Sheet1")
+    df = pd.read_excel(RAW, sheet_name="Inasistencias")
     df.columns = [c.strip() for c in df.columns]
     df = df.rename(columns={
         "Instructor": "Instructor",
