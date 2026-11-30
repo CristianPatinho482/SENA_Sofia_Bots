@@ -885,9 +885,3 @@ Para renombrar realmente los archivos:
 ```powershell
 python -m programas_oficina.oficina renumerar-pdf --aplicar
 ```
-
-Tambien puedes ejecutar:
-
-```powershell
-renumerar_pdfs_primer_trimestre.bat
-```
