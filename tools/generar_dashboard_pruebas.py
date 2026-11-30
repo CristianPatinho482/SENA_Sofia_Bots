@@ -396,7 +396,7 @@ def main() -> int:
 
     suites = [
         {
-            "nombre": NOMBRES_SUITE["test_limpieza_integrada"],
+            "nombre": "Integracion, credenciales y automatizacion diaria",
             **resultado_integracion,
         },
         {
