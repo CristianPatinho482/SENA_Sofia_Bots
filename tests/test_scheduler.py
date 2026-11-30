@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "dashboard" / "scripts"))
 import configurar_modelo  # noqa: E402
 from sofia_bots import config as config_mod  # noqa: E402
 from sofia_bots import dashboard_pipeline  # noqa: E402
+from sofia_bots import scheduler_manager  # noqa: E402
 
 
 class HoraTest(unittest.TestCase):
@@ -153,6 +155,49 @@ class EntornoTest(unittest.TestCase):
     def test_python_del_proyecto_existe(self):
         ruta = dashboard_pipeline.python_para_dashboard()
         self.assertTrue(ruta.exists(), ruta)
+
+
+class ProgramacionTest(unittest.TestCase):
+    """La ruta del lanzador no debe partirse en la accion de la tarea."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.raiz = Path(self.temp.name) / "Software con codex"
+        self.raiz.mkdir()
+        self.bat = self.raiz / "ejecutar_inasistencias_diaria.bat"
+        self.bat.write_text("@echo off\n", encoding="utf-8")
+
+    @staticmethod
+    def _ok() -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args=[], returncode=0, stdout="OK", stderr="")
+
+    def _programar(self, bat: Path):
+        with patch.object(
+            scheduler_manager, "cargar_config", return_value={"nombre_tarea": "Prueba"}
+        ), patch.object(scheduler_manager, "guardar_config"), patch.object(
+            scheduler_manager, "_crear_con_powershell", return_value=self._ok()
+        ) as powershell, patch.object(
+            scheduler_manager, "_crear_con_schtasks", return_value=self._ok()
+        ) as schtasks, patch.object(
+            scheduler_manager, "_accion_coincide", return_value=True
+        ):
+            resultado = scheduler_manager.programar_tarea_diaria("13:00", bat=bat)
+        return resultado, powershell, schtasks
+
+    def test_ruta_con_espacios_usa_powershell(self):
+        resultado, powershell, schtasks = self._programar(self.bat)
+        self.assertEqual(resultado["metodo"], "powershell")
+        powershell.assert_called_once()
+        schtasks.assert_not_called()
+
+    def test_ruta_sin_espacios_usa_schtasks(self):
+        bat = Path(self.temp.name) / "ejecutar.bat"
+        bat.write_text("@echo off\n", encoding="utf-8")
+        resultado, powershell, schtasks = self._programar(bat)
+        self.assertEqual(resultado["metodo"], "schtasks")
+        schtasks.assert_called_once()
+        powershell.assert_not_called()
 
 
 if __name__ == "__main__":

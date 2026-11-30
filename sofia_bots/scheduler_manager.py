@@ -21,17 +21,28 @@ BAT_DIARIO = PROJECT_ROOT / "ejecutar_inasistencias_diaria.bat"
 TASK_DESCRIPTION = "SOFIABOT - Descarga diaria de inasistencias y actualizacion del tablero"
 
 
-def _ejecutar(comando: list[str], timeout: int = 120) -> subprocess.CompletedProcess[str]:
+def _ejecutar(
+    comando: list[str], timeout: int = 120, encoding: str | None = None
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         comando,
         capture_output=True,
         text=True,
+        encoding=encoding,
         errors="replace",
         timeout=timeout,
     )
 
 
 def _powershell(script: str, timeout: int = 120) -> subprocess.CompletedProcess[str]:
+    # La salida se fuerza a UTF-8 para que las rutas con tildes (por ejemplo
+    # "Software con códex") se comparen sin mojibake, sin importar la página
+    # de códigos de la consola desde la que se ejecute el bot.
+    prelude = (
+        "$ProgressPreference = 'SilentlyContinue'; "
+        "try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }; "
+        "$OutputEncoding = [System.Text.Encoding]::UTF8; "
+    )
     return _ejecutar(
         [
             "powershell.exe",
@@ -40,9 +51,10 @@ def _powershell(script: str, timeout: int = 120) -> subprocess.CompletedProcess[
             "-ExecutionPolicy",
             "Bypass",
             "-Command",
-            script,
+            prelude + script,
         ],
         timeout=timeout,
+        encoding="utf-8",
     )
 
 
@@ -93,6 +105,27 @@ Write-Output 'OK'
     return _powershell(script)
 
 
+def _accion_coincide(nombre: str, bat: Path) -> bool:
+    """Compara la acción registrada dentro de PowerShell.
+
+    La comparación se hace en PowerShell para no depender de la codificación de
+    la consola: las rutas pueden tener tildes (por ejemplo "Software con códex").
+    """
+    script = f"""
+$t = Get-ScheduledTask -TaskName {_ps_quote(nombre)} -ErrorAction SilentlyContinue
+if ($null -eq $t) {{ Write-Output 'NO'; exit 0 }}
+$exe = ($t.Actions | Select-Object -First 1).Execute
+$esperado = {_ps_quote(str(bat))}
+if ($exe -and ([IO.Path]::GetFullPath($exe) -eq [IO.Path]::GetFullPath($esperado))) {{
+    Write-Output 'OK'
+}} else {{
+    Write-Output 'NO'
+}}
+"""
+    resultado = _powershell(script)
+    return resultado.returncode == 0 and resultado.stdout.strip() == "OK"
+
+
 def programar_tarea_diaria(
     hora_hhmm: str,
     *,
@@ -101,8 +134,9 @@ def programar_tarea_diaria(
 ) -> dict:
     """Crea o reemplaza la tarea diaria de Windows y guarda la hora.
 
-    Estrategia principal: ``schtasks``. Si falla por permisos o por la versión
-    de Windows, se reintenta con ``Register-ScheduledTask``.
+    ``schtasks`` no admite rutas con espacios en ``/TR``: las parte en dos y la
+    tarea falla al ejecutarse. Por eso se usa ``Register-ScheduledTask`` cuando
+    la ruta del lanzador contiene espacios y ``schtasks`` en caso contrario.
     """
     hora = normalizar_hora(hora_hhmm)
     config = cargar_config(config_path)
@@ -114,21 +148,29 @@ def programar_tarea_diaria(
         raise FileNotFoundError(f"No existe el lanzador diario: {bat}")
 
     nombre = _nombre_tarea(config)
-    schtasks = _crear_con_schtasks(nombre, bat, hora)
-    metodo = "schtasks"
-    detalle = (schtasks.stdout or "").strip() or (schtasks.stderr or "").strip()
+    if " " in str(bat):
+        metodos = [("powershell", _crear_con_powershell)]
+    else:
+        metodos = [
+            ("schtasks", _crear_con_schtasks),
+            ("powershell", _crear_con_powershell),
+        ]
 
-    if schtasks.returncode != 0:
-        LOG.warning("schtasks falló (%s). Se intenta PowerShell.", detalle)
-        powershell = _crear_con_powershell(nombre, bat, hora)
-        metodo = "powershell"
-        detalle = (powershell.stdout or "").strip() or (powershell.stderr or "").strip()
-        if powershell.returncode != 0:
-            raise RuntimeError(
-                "No se pudo registrar la tarea diaria.\n"
-                f"schtasks: {detalle}\n"
-                f"PowerShell: {(powershell.stderr or powershell.stdout or '').strip()}"
-            )
+    errores: list[str] = []
+    metodo = ""
+    detalle = ""
+    for candidato, creador in metodos:
+        resultado = creador(nombre, bat, hora)
+        detalle = (resultado.stdout or "").strip() or (resultado.stderr or "").strip()
+        if resultado.returncode == 0 and _accion_coincide(nombre, bat):
+            metodo = candidato
+            break
+        errores.append(f"{candidato}: {detalle or 'sin detalle'}")
+        LOG.warning("%s no dejó la tarea esperada: %s", candidato, detalle)
+    else:
+        raise RuntimeError(
+            "No se pudo registrar la tarea diaria.\n" + "\n".join(errores)
+        )
 
     # Solo se persiste la configuración cuando la tarea quedó registrada.
     guardar_config(config, config_path)
