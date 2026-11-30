@@ -1,0 +1,870 @@
+table FACT_INASISTENCIAS
+
+	measure 'Total horas perdidas' = ```
+			SUM ( FACT_INASISTENCIAS[CantidadHoras] )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Total inasistencias' = ```
+			COUNTROWS ( FACT_INASISTENCIAS )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Registros válidos al corte' = ```
+			CALCULATE ( COUNTROWS ( FACT_INASISTENCIAS ), REMOVEFILTERS ( FACT_INASISTENCIAS ), REMOVEFILTERS ( DIM_CALENDARIO ), REMOVEFILTERS ( DIM_APRENDIZ ), REMOVEFILTERS ( DIM_FICHA ), REMOVEFILTERS ( DIM_PROGRAMA ) )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Fecha de corte de información' = ```
+			CALCULATE ( MAX ( FACT_INASISTENCIAS[FechaFin] ), REMOVEFILTERS ( FACT_INASISTENCIAS ), REMOVEFILTERS ( DIM_CALENDARIO ), REMOVEFILTERS ( DIM_APRENDIZ ), REMOVEFILTERS ( DIM_FICHA ), REMOVEFILTERS ( DIM_PROGRAMA ) )
+			```
+		formatString: d mmm yyyy
+		displayFolder: 00 KPIs
+
+	measure 'Horas no justificadas en periodo' = ```
+			CALCULATE ( [Total horas perdidas], FACT_INASISTENCIAS[EsNoJustificada] = 1 )
+			```
+		formatString: #,##0.0
+		displayFolder: 03 Aprendices
+
+	measure 'Máximo semanal horas no justificadas' = ```
+			MAXX ( VALUES ( DIM_CALENDARIO[InicioSemana] ), [Horas no justificadas en periodo] )
+			```
+		formatString: #,##0.0
+		displayFolder: 03 Aprendices
+
+	measure 'Semáforo semanal' = ```
+			VAR Horas = [Máximo semanal horas no justificadas]
+			RETURN SWITCH ( TRUE (), ISBLANK ( Horas ), BLANK (), Horas < 12, UNICHAR ( 128994 ) & " Verde", Horas <= 16, UNICHAR ( 128993 ) & " Amarillo", UNICHAR ( 128308 ) & " Rojo" )
+			```
+		displayFolder: 03 Aprendices
+
+	measure 'Aprendices con inasistencias' = ```
+			DISTINCTCOUNT ( FACT_INASISTENCIAS[AprendizID] )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Fichas con inasistencias' = ```
+			DISTINCTCOUNT ( FACT_INASISTENCIAS[FichaID] )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Programas con inasistencias' = ```
+			DISTINCTCOUNT ( FACT_INASISTENCIAS[ProgramaID] )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure '% horas no justificadas' = ```
+			DIVIDE ( [Horas no justificadas], [Total horas perdidas] )
+			```
+		formatString: 0.0%
+		displayFolder: 00 KPIs
+
+	measure '% horas justificadas' = ```
+			DIVIDE ( [Horas justificadas], [Total horas perdidas] )
+			```
+		formatString: 0.0%
+		displayFolder: 00 KPIs
+
+	measure '% horas sin información' = ```
+			DIVIDE ( [Horas sin información], [Total horas perdidas] )
+			```
+		formatString: 0.0%
+		displayFolder: 00 KPIs
+
+	measure 'Horas por inasistencia' = ```
+			DIVIDE ( [Total horas perdidas], [Total inasistencias] )
+			```
+		formatString: #,##0.0
+		displayFolder: 00 KPIs
+
+	measure 'Días con inasistencias' = ```
+			DISTINCTCOUNT ( FACT_INASISTENCIAS[Fecha] )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Fichas en riesgo alto' = ```
+			CALCULATE ( DISTINCTCOUNT ( FACT_INASISTENCIAS[FichaID] ), DIM_FICHA[NivelRiesgoCorte] = "Alto" )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Programas en riesgo alto' = ```
+			CALCULATE ( DISTINCTCOUNT ( FACT_INASISTENCIAS[ProgramaID] ), DIM_PROGRAMA[NivelRiesgoCorte] = "Alto" )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Casos posible deserción' = ```
+			CALCULATE ( [Aprendices con inasistencias], FACT_INASISTENCIAS[EsAlertaDesercionAprendiz] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Horas justificadas' = ```
+			CALCULATE ( [Total horas perdidas], FACT_INASISTENCIAS[EsJustificada] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure 'Horas no justificadas' = ```
+			CALCULATE ( [Total horas perdidas], FACT_INASISTENCIAS[EsNoJustificada] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure 'Horas sin información' = ```
+			CALCULATE ( [Total horas perdidas], FACT_INASISTENCIAS[EsSinInformacion] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure 'Inasistencias justificadas' = ```
+			CALCULATE ( [Total inasistencias], FACT_INASISTENCIAS[EsJustificada] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure 'Inasistencias no justificadas' = ```
+			CALCULATE ( [Total inasistencias], FACT_INASISTENCIAS[EsNoJustificada] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure 'Inasistencias sin información' = ```
+			CALCULATE ( [Total inasistencias], FACT_INASISTENCIAS[EsSinInformacion] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure '% inasistencias no justificadas' = ```
+			DIVIDE ( [Inasistencias no justificadas], [Total inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 01 Inasistencias
+
+	measure '% inasistencias justificadas' = ```
+			DIVIDE ( [Inasistencias justificadas], [Total inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 01 Inasistencias
+
+	measure '% inasistencias sin información' = ```
+			DIVIDE ( [Inasistencias sin información], [Total inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 01 Inasistencias
+
+	measure 'Horas de retardo' = ```
+			CALCULATE ( [Total horas perdidas], FACT_INASISTENCIAS[EsRetardo] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure 'Cantidad de retardos' = ```
+			CALCULATE ( [Total inasistencias], FACT_INASISTENCIAS[EsRetardo] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure '% horas de retardo' = ```
+			DIVIDE ( [Horas de retardo], [Total horas perdidas] )
+			```
+		formatString: 0.0%
+		displayFolder: 01 Inasistencias
+
+	measure 'Horas no justificadas por inasistencia' = ```
+			DIVIDE ( [Horas no justificadas], [Inasistencias no justificadas] )
+			```
+		formatString: #,##0.0
+		displayFolder: 01 Inasistencias
+
+	measure 'Horas de ausencia' = ```
+			CALCULATE ( [Total horas perdidas], FACT_INASISTENCIAS[EsAusencia] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure 'Inasistencias sin retardo' = ```
+			CALCULATE ( [Total inasistencias], FACT_INASISTENCIAS[EsAusencia] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure 'Fichas en riesgo medio' = ```
+			CALCULATE ( DISTINCTCOUNT ( FACT_INASISTENCIAS[FichaID] ), DIM_FICHA[NivelRiesgoCorte] = "Medio" )
+			```
+		formatString: #,##0
+		displayFolder: 02 Riesgo
+
+	measure 'Fichas muestra insuficiente' = ```
+			CALCULATE ( DISTINCTCOUNT ( FACT_INASISTENCIAS[FichaID] ), DIM_FICHA[NivelRiesgoCorte] = "Muestra baja" )
+			```
+		formatString: #,##0
+		displayFolder: 02 Riesgo
+
+	measure '% fichas en riesgo alto' = ```
+			DIVIDE ( [Fichas en riesgo alto], [Fichas con inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 02 Riesgo
+
+	measure 'Programas en riesgo medio' = ```
+			CALCULATE ( DISTINCTCOUNT ( FACT_INASISTENCIAS[ProgramaID] ), DIM_PROGRAMA[NivelRiesgoCorte] = "Medio" )
+			```
+		formatString: #,##0
+		displayFolder: 02 Riesgo
+
+	measure 'Programas muestra insuficiente' = ```
+			CALCULATE ( DISTINCTCOUNT ( FACT_INASISTENCIAS[ProgramaID] ), DIM_PROGRAMA[NivelRiesgoCorte] = "Muestra baja" )
+			```
+		formatString: #,##0
+		displayFolder: 02 Riesgo
+
+	measure 'Índice de riesgo promedio de fichas' = ```
+			AVERAGEX ( VALUES ( FACT_INASISTENCIAS[FichaID] ), CALCULATE ( MAX ( DIM_FICHA[IndiceRiesgoCorte] ) ) )
+			```
+		formatString: 0.0
+		displayFolder: 02 Riesgo
+
+	measure 'Índice de riesgo promedio de programas' = ```
+			AVERAGEX ( VALUES ( FACT_INASISTENCIAS[ProgramaID] ), CALCULATE ( MAX ( DIM_PROGRAMA[IndiceRiesgoCorte] ) ) )
+			```
+		formatString: 0.0
+		displayFolder: 02 Riesgo
+
+	measure 'Máximo índice de riesgo de ficha' = ```
+			MAXX ( VALUES ( FACT_INASISTENCIAS[FichaID] ), CALCULATE ( MAX ( DIM_FICHA[IndiceRiesgoCorte] ) ) )
+			```
+		formatString: 0.0
+		displayFolder: 02 Riesgo
+
+	measure 'Ficha crítica principal' = ```
+			VAR Ranking = ADDCOLUMNS ( VALUES ( FACT_INASISTENCIAS[FichaID] ), "@Score", CALCULATE ( MAX ( DIM_FICHA[IndiceRiesgoCorte] ) ) )
+			VAR Top1 = TOPN ( 1, FILTER ( Ranking, NOT ISBLANK ( [@Score] ) ), [@Score], DESC )
+			RETURN CONCATENATEX ( Top1, FACT_INASISTENCIAS[FichaID], ", " )
+			```
+		displayFolder: 02 Riesgo
+
+	measure 'Programa crítico principal' = ```
+			VAR Ranking = ADDCOLUMNS ( VALUES ( FACT_INASISTENCIAS[ProgramaID] ), "@Score", CALCULATE ( MAX ( DIM_PROGRAMA[IndiceRiesgoCorte] ) ) )
+			VAR Top1 = TOPN ( 1, FILTER ( Ranking, NOT ISBLANK ( [@Score] ) ), [@Score], DESC )
+			RETURN CONCATENATEX ( Top1, DIM_PROGRAMA[NombrePrograma], ", " )
+			```
+		displayFolder: 02 Riesgo
+
+	measure 'Aprendices en riesgo alto' = ```
+			CALCULATE ( [Aprendices con inasistencias], FACT_INASISTENCIAS[NivelRiesgoAprendiz] = "Alto" )
+			```
+		formatString: #,##0
+		displayFolder: 02 Riesgo
+
+	measure '% aprendices en riesgo alto' = ```
+			DIVIDE ( [Aprendices en riesgo alto], [Aprendices con inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 02 Riesgo
+
+	measure 'Aprendices en riesgo medio' = ```
+			CALCULATE ( [Aprendices con inasistencias], FACT_INASISTENCIAS[NivelRiesgoAprendiz] = "Medio" )
+			```
+		formatString: #,##0
+		displayFolder: 02 Riesgo
+
+	measure 'Aprendices en riesgo bajo' = ```
+			CALCULATE ( [Aprendices con inasistencias], FACT_INASISTENCIAS[NivelRiesgoAprendiz] = "Bajo" )
+			```
+		formatString: #,##0
+		displayFolder: 02 Riesgo
+
+	measure 'Horas no justificadas por aprendiz' = ```
+			DIVIDE ( [Horas no justificadas], [Aprendices con inasistencias] )
+			```
+		formatString: #,##0.0
+		displayFolder: 02 Riesgo
+
+	measure 'Casos con alerta por texto' = ```
+			CALCULATE ( [Aprendices con inasistencias], FACT_INASISTENCIAS[EsAlertaDesercionAprendiz] = 1, DIM_APRENDIZ[MotivoAlertaDesercion] IN { "Texto de retiro/deserción", "Texto y patrón" } )
+			```
+		formatString: #,##0
+		displayFolder: 02 Riesgo
+
+	measure 'Casos con alerta por patrón' = ```
+			CALCULATE ( [Aprendices con inasistencias], FACT_INASISTENCIAS[EsAlertaDesercionAprendiz] = 1, DIM_APRENDIZ[MotivoAlertaDesercion] IN { "Patrón de ausencias", "Texto y patrón" } )
+			```
+		formatString: #,##0
+		displayFolder: 02 Riesgo
+
+	measure '% aprendices con alerta' = ```
+			DIVIDE ( [Casos posible deserción], [Aprendices con inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 02 Riesgo
+
+	measure 'Horas no justificadas en fichas de alto riesgo' = ```
+			CALCULATE ( [Horas no justificadas], DIM_FICHA[NivelRiesgoCorte] = "Alto" )
+			```
+		formatString: #,##0
+		displayFolder: 02 Riesgo
+
+	measure 'Aprendices afectados en fichas de alto riesgo' = ```
+			CALCULATE ( [Aprendices con inasistencias], DIM_FICHA[NivelRiesgoCorte] = "Alto" )
+			```
+		formatString: #,##0
+		displayFolder: 02 Riesgo
+
+	measure 'Horas promedio por aprendiz' = ```
+			DIVIDE ( [Total horas perdidas], [Aprendices con inasistencias] )
+			```
+		formatString: #,##0.0
+		displayFolder: 03 Aprendices
+
+	measure 'Inasistencias promedio por aprendiz' = ```
+			DIVIDE ( [Total inasistencias], [Aprendices con inasistencias] )
+			```
+		formatString: #,##0.0
+		displayFolder: 03 Aprendices
+
+	measure 'Mediana de inasistencias por aprendiz' = ```
+			MEDIANX ( VALUES ( FACT_INASISTENCIAS[AprendizID] ), CALCULATE ( [Total inasistencias] ) )
+			```
+		formatString: #,##0.0
+		displayFolder: 03 Aprendices
+
+	measure 'Máximo de inasistencias por aprendiz' = ```
+			MAXX ( VALUES ( FACT_INASISTENCIAS[AprendizID] ), CALCULATE ( [Total inasistencias] ) )
+			```
+		formatString: #,##0
+		displayFolder: 03 Aprendices
+
+	measure 'Aprendices reincidentes' = ```
+			CALCULATE ( [Aprendices con inasistencias], FACT_INASISTENCIAS[EsReincidenteAprendiz] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 03 Aprendices
+
+	measure 'Aprendices reincidentes altos' = ```
+			CALCULATE ( [Aprendices con inasistencias], FACT_INASISTENCIAS[EsReincidenteAltoAprendiz] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 03 Aprendices
+
+	measure 'Tasa de reincidencia' = ```
+			DIVIDE ( [Aprendices reincidentes], [Aprendices con inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 03 Aprendices
+
+	measure '% aprendices reincidentes' = ```
+			DIVIDE ( [Aprendices reincidentes], [Aprendices con inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 03 Aprendices
+
+	measure 'Aprendices con una sola inasistencia' = ```
+			COUNTROWS ( FILTER ( VALUES ( FACT_INASISTENCIAS[AprendizID] ), CALCULATE ( [Total inasistencias] ) = 1 ) )
+			```
+		formatString: #,##0
+		displayFolder: 03 Aprendices
+
+	measure '% aprendices con una sola inasistencia' = ```
+			DIVIDE ( [Aprendices con una sola inasistencia], [Aprendices con inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 03 Aprendices
+
+	measure 'Aprendices en más de una ficha' = ```
+			COUNTROWS ( FILTER ( VALUES ( FACT_INASISTENCIAS[AprendizID] ), CALCULATE ( DISTINCTCOUNT ( FACT_INASISTENCIAS[FichaID] ) ) > 1 ) )
+			```
+		formatString: #,##0
+		displayFolder: 03 Aprendices
+
+	measure '% aprendices en más de una ficha' = ```
+			DIVIDE ( [Aprendices en más de una ficha], [Aprendices con inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 03 Aprendices
+
+	measure 'Aprendices con retardo' = ```
+			CALCULATE ( [Aprendices con inasistencias], FACT_INASISTENCIAS[EsRetardo] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 03 Aprendices
+
+	measure '% aprendices con retardo' = ```
+			DIVIDE ( [Aprendices con retardo], [Aprendices con inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 03 Aprendices
+
+	measure 'Aprendices con horas no justificadas' = ```
+			CALCULATE ( [Aprendices con inasistencias], FACT_INASISTENCIAS[EsNoJustificada] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 03 Aprendices
+
+	measure '% aprendices con horas no justificadas' = ```
+			DIVIDE ( [Aprendices con horas no justificadas], [Aprendices con inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 03 Aprendices
+
+	measure 'Horas último mes' = ```
+			VAR FechaMax = CALCULATE ( MAX ( FACT_INASISTENCIAS[Fecha] ), REMOVEFILTERS ( DIM_CALENDARIO ) )
+			VAR InicioMes = DATE ( YEAR ( FechaMax ), MONTH ( FechaMax ), 1 )
+			RETURN CALCULATE ( [Total horas perdidas], DIM_CALENDARIO[Fecha] >= InicioMes && DIM_CALENDARIO[Fecha] <= FechaMax )
+			```
+		formatString: #,##0
+		displayFolder: 04 Tendencias
+
+	measure 'Horas mes anterior' = ```
+			VAR FechaMax = CALCULATE ( MAX ( FACT_INASISTENCIAS[Fecha] ), REMOVEFILTERS ( DIM_CALENDARIO ) )
+			VAR InicioMes = DATE ( YEAR ( FechaMax ), MONTH ( FechaMax ), 1 )
+			VAR InicioAnterior = EDATE ( InicioMes, -1 )
+			RETURN CALCULATE ( [Total horas perdidas], DIM_CALENDARIO[Fecha] >= InicioAnterior && DIM_CALENDARIO[Fecha] < InicioMes )
+			```
+		formatString: #,##0
+		displayFolder: 04 Tendencias
+
+	measure 'Variación % horas mes' = ```
+			DIVIDE ( [Horas último mes] - [Horas mes anterior], [Horas mes anterior] )
+			```
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 04 Tendencias
+
+	measure 'Horas YTD' = ```
+			VAR FechaMax = CALCULATE ( MAX ( FACT_INASISTENCIAS[Fecha] ), REMOVEFILTERS ( DIM_CALENDARIO ) )
+			RETURN CALCULATE ( [Total horas perdidas], DATESYTD ( DIM_CALENDARIO[Fecha] ), DIM_CALENDARIO[Fecha] <= FechaMax )
+			```
+		formatString: #,##0
+		displayFolder: 04 Tendencias
+
+	measure 'Inasistencias último mes' = ```
+			VAR FechaMax = CALCULATE ( MAX ( FACT_INASISTENCIAS[Fecha] ), REMOVEFILTERS ( DIM_CALENDARIO ) )
+			VAR InicioMes = DATE ( YEAR ( FechaMax ), MONTH ( FechaMax ), 1 )
+			RETURN CALCULATE ( [Total inasistencias], DIM_CALENDARIO[Fecha] >= InicioMes && DIM_CALENDARIO[Fecha] <= FechaMax )
+			```
+		formatString: #,##0
+		displayFolder: 04 Tendencias
+
+	measure 'Inasistencias mes anterior' = ```
+			VAR FechaMax = CALCULATE ( MAX ( FACT_INASISTENCIAS[Fecha] ), REMOVEFILTERS ( DIM_CALENDARIO ) )
+			VAR InicioMes = DATE ( YEAR ( FechaMax ), MONTH ( FechaMax ), 1 )
+			VAR InicioAnterior = EDATE ( InicioMes, -1 )
+			RETURN CALCULATE ( [Total inasistencias], DIM_CALENDARIO[Fecha] >= InicioAnterior && DIM_CALENDARIO[Fecha] < InicioMes )
+			```
+		formatString: #,##0
+		displayFolder: 04 Tendencias
+
+	measure 'Variación % inasistencias mes' = ```
+			DIVIDE ( [Inasistencias último mes] - [Inasistencias mes anterior], [Inasistencias mes anterior] )
+			```
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 04 Tendencias
+
+	measure 'Aprendices último mes' = ```
+			VAR FechaMax = CALCULATE ( MAX ( FACT_INASISTENCIAS[Fecha] ), REMOVEFILTERS ( DIM_CALENDARIO ) )
+			VAR InicioMes = DATE ( YEAR ( FechaMax ), MONTH ( FechaMax ), 1 )
+			RETURN CALCULATE ( [Aprendices con inasistencias], DIM_CALENDARIO[Fecha] >= InicioMes && DIM_CALENDARIO[Fecha] <= FechaMax )
+			```
+		formatString: #,##0
+		displayFolder: 04 Tendencias
+
+	measure 'Horas no justificadas último mes' = ```
+			VAR FechaMax = CALCULATE ( MAX ( FACT_INASISTENCIAS[Fecha] ), REMOVEFILTERS ( DIM_CALENDARIO ) )
+			VAR InicioMes = DATE ( YEAR ( FechaMax ), MONTH ( FechaMax ), 1 )
+			RETURN CALCULATE ( [Horas no justificadas], DIM_CALENDARIO[Fecha] >= InicioMes && DIM_CALENDARIO[Fecha] <= FechaMax )
+			```
+		formatString: #,##0
+		displayFolder: 04 Tendencias
+
+	measure '% horas no justificadas último mes' = ```
+			DIVIDE ( [Horas no justificadas último mes], [Horas último mes] )
+			```
+		formatString: 0.0%
+		displayFolder: 04 Tendencias
+
+	measure 'Promedio mensual de horas' = ```
+			VAR Meses = FILTER ( VALUES ( DIM_CALENDARIO[AnioMes] ), CALCULATE ( [Total inasistencias] ) > 0 )
+			RETURN AVERAGEX ( Meses, CALCULATE ( [Total horas perdidas] ) )
+			```
+		formatString: #,##0
+		displayFolder: 04 Tendencias
+
+	measure 'Mes con más horas' = ```
+			VAR Meses = ADDCOLUMNS ( FILTER ( VALUES ( DIM_CALENDARIO[EtiquetaMes] ), CALCULATE ( [Total inasistencias] ) > 0 ), "@Horas", CALCULATE ( [Total horas perdidas] ) )
+			RETURN MAXX ( TOPN ( 1, Meses, [@Horas], DESC ), DIM_CALENDARIO[EtiquetaMes] )
+			```
+		displayFolder: 04 Tendencias
+
+	measure 'Horas del mes pico' = ```
+			VAR Meses = ADDCOLUMNS ( FILTER ( VALUES ( DIM_CALENDARIO[EtiquetaMes] ), CALCULATE ( [Total inasistencias] ) > 0 ), "@Horas", CALCULATE ( [Total horas perdidas] ) )
+			RETURN MAXX ( TOPN ( 1, Meses, [@Horas], DESC ), [@Horas] )
+			```
+		formatString: #,##0
+		displayFolder: 04 Tendencias
+
+	measure 'Promedio móvil 3 meses de horas' = ```
+			VAR FechaMax = CALCULATE ( MAX ( FACT_INASISTENCIAS[Fecha] ), REMOVEFILTERS ( DIM_CALENDARIO ) )
+			VAR Fin = EOMONTH ( FechaMax, 0 )
+			RETURN CALCULATE ( AVERAGEX ( VALUES ( DIM_CALENDARIO[AnioMes] ), [Total horas perdidas] ), DATESINPERIOD ( DIM_CALENDARIO[Fecha], Fin, -3, MONTH ) )
+			```
+		formatString: #,##0
+		displayFolder: 04 Tendencias
+
+	measure 'Registros origen' = ```
+			16685
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Duplicados removidos' = ```
+			442
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure '% duplicados removidos' = ```
+			DIVIDE ( 442, 16685 )
+			```
+		formatString: 0.00%
+		displayFolder: 00 KPIs
+
+	measure 'Registros sin justificación' = ```
+			CALCULATE ( COUNTROWS ( FACT_INASISTENCIAS ), ISBLANK ( FACT_INASISTENCIAS[JustificacionOriginal] ) )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Registros no clasificados' = ```
+			CALCULATE ( COUNTROWS ( FACT_INASISTENCIAS ), FACT_INASISTENCIAS[CategoriaJustificacion] = "Sin información" )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Registros que requieren revisión' = ```
+			CALCULATE ( COUNTROWS ( FACT_INASISTENCIAS ), FACT_INASISTENCIAS[RequiereRevision] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure '% registros que requieren revisión' = ```
+			DIVIDE ( [Registros que requieren revisión], [Total inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 00 KPIs
+
+	measure 'Registros con horas atípicas' = ```
+			CALCULATE ( COUNTROWS ( FACT_INASISTENCIAS ), FACT_INASISTENCIAS[EsOutlierHoras] = 1 )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Justificaciones únicas' = ```
+			DISTINCTCOUNT ( FACT_INASISTENCIAS[JustificacionOriginal] )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Cobertura jornada' = ```
+			0
+			```
+		formatString: 0.0%
+		displayFolder: 00 KPIs
+
+	measure 'Cobertura modalidad' = ```
+			0
+			```
+		formatString: 0.0%
+		displayFolder: 00 KPIs
+
+	measure 'Cobertura estado académico' = ```
+			0
+			```
+		formatString: 0.0%
+		displayFolder: 00 KPIs
+
+	measure 'Cobertura matrícula' = ```
+			0
+			```
+		formatString: 0.0%
+		displayFolder: 00 KPIs
+
+	measure 'Cobertura documento' = ```
+			DIVIDE ( CALCULATE ( [Aprendices con inasistencias], FACT_INASISTENCIAS[TieneDocumentoAprendiz] = 1 ), [Aprendices con inasistencias] )
+			```
+		formatString: 0.0%
+		displayFolder: 00 KPIs
+
+	measure 'Fichas sin jornada' = ```
+			CALCULATE ( DISTINCTCOUNT ( FACT_INASISTENCIAS[FichaID] ), DIM_FICHA[Jornada] = "No informada" )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Programas sin nivel formativo' = ```
+			CALCULATE ( DISTINCTCOUNT ( FACT_INASISTENCIAS[ProgramaID] ), DIM_PROGRAMA[NivelFormacion] = "No informado" )
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Fecha mínima de novedad' = ```
+			MIN ( FACT_INASISTENCIAS[Fecha] )
+			```
+		formatString: dd/mm/yyyy
+		displayFolder: 00 KPIs
+
+	measure 'Fecha máxima de novedad' = ```
+			MAX ( FACT_INASISTENCIAS[Fecha] )
+			```
+		formatString: dd/mm/yyyy
+		displayFolder: 00 KPIs
+
+	measure 'Días de cobertura' = ```
+			DATEDIFF ( MIN ( FACT_INASISTENCIAS[Fecha] ), MAX ( FACT_INASISTENCIAS[Fecha] ), DAY ) + 1
+			```
+		formatString: #,##0
+		displayFolder: 00 KPIs
+
+	measure 'Top 10 Horas Ficha' = ```
+			VAR Ranking = RANKX ( ALLSELECTED ( DIM_FICHA[FichaID] ), [Total horas perdidas], , DESC, Dense )
+			RETURN IF ( NOT ISBLANK ( [Total horas perdidas] ) && Ranking <= 10, [Total horas perdidas] )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure 'Top 10 Horas No Justificadas Ficha' = ```
+			VAR Ranking = RANKX ( ALLSELECTED ( DIM_FICHA[FichaID] ), [Horas no justificadas], , DESC, Dense )
+			RETURN IF ( NOT ISBLANK ( [Horas no justificadas] ) && Ranking <= 10, [Horas no justificadas] )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure 'Top 10 Horas Programa' = ```
+			VAR Ranking = RANKX ( ALLSELECTED ( DIM_PROGRAMA[NombrePrograma] ), [Total horas perdidas], , DESC, Dense )
+			RETURN IF ( NOT ISBLANK ( [Total horas perdidas] ) && Ranking <= 10, [Total horas perdidas] )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure 'Top 10 Horas No Justificadas Programa' = ```
+			VAR Ranking = RANKX ( ALLSELECTED ( DIM_PROGRAMA[NombrePrograma] ), [Horas no justificadas], , DESC, Dense )
+			RETURN IF ( NOT ISBLANK ( [Horas no justificadas] ) && Ranking <= 10, [Horas no justificadas] )
+			```
+		formatString: #,##0
+		displayFolder: 01 Inasistencias
+
+	measure 'Top 10 Aprendices Programa' = ```
+			VAR Ranking = RANKX ( ALLSELECTED ( DIM_PROGRAMA[NombrePrograma] ), [Aprendices con inasistencias], , DESC, Dense )
+			RETURN IF ( NOT ISBLANK ( [Aprendices con inasistencias] ) && Ranking <= 10, [Aprendices con inasistencias] )
+			```
+		formatString: #,##0
+		displayFolder: 03 Aprendices
+
+	measure 'Top 10 Índice de Riesgo Ficha' = ```
+			VAR Universo = FILTER ( ALLSELECTED ( DIM_FICHA[FichaID] ), CALCULATE ( MAX ( DIM_FICHA[MuestraSuficiente] ) ) = 1 )
+			VAR Ranking = RANKX ( Universo, [Índice de riesgo promedio de fichas], , DESC, Dense )
+			RETURN IF ( CALCULATE ( MAX ( DIM_FICHA[MuestraSuficiente] ) ) = 1 && Ranking <= 10, [Índice de riesgo promedio de fichas] )
+			```
+		formatString: 0.0
+		displayFolder: 02 Riesgo
+
+	column InasistenciaID
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: InasistenciaID
+
+	column Fecha
+		dataType: dateTime
+		formatString: yyyy-MM-dd
+		summarizeBy: none
+		sourceColumn: Fecha
+
+	column FechaFin
+		dataType: dateTime
+		formatString: yyyy-MM-dd
+		summarizeBy: none
+		sourceColumn: FechaFin
+
+	column FichaID
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: FichaID
+
+	column AprendizID
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: AprendizID
+
+	column ProgramaID
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: ProgramaID
+
+	column Instructor
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Instructor
+
+	column CantidadHoras
+		dataType: int64
+		formatString: #,##0
+		summarizeBy: none
+		sourceColumn: CantidadHoras
+
+	column DiasCubiertos
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: DiasCubiertos
+
+	column HorasPorDia
+		dataType: double
+		formatString: #,##0.00
+		summarizeBy: none
+		sourceColumn: HorasPorDia
+
+	column EsOutlierHoras
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: EsOutlierHoras
+
+	column JustificacionOriginal
+		dataType: string
+		summarizeBy: none
+		sourceColumn: JustificacionOriginal
+
+	column CategoriaJustificacion
+		dataType: string
+		summarizeBy: none
+		sourceColumn: CategoriaJustificacion
+
+	column TipoJustificacion
+		dataType: string
+		summarizeBy: none
+		sourceColumn: TipoJustificacion
+
+	column ConfianzaClasificacion
+		dataType: string
+		summarizeBy: none
+		sourceColumn: ConfianzaClasificacion
+
+	column RequiereRevision
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: RequiereRevision
+
+	column ReglaClasificacion
+		dataType: string
+		summarizeBy: none
+		sourceColumn: ReglaClasificacion
+
+	column TieneSoporte
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: TieneSoporte
+
+	column EsRetardo
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: EsRetardo
+
+	column EsAusencia
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: EsAusencia
+
+	column EsJustificada
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: EsJustificada
+
+	column EsNoJustificada
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: EsNoJustificada
+
+	column EsSinInformacion
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: EsSinInformacion
+
+	column EsReincidenteAprendiz
+		dataType: int64
+		formatString: 0
+		isHidden
+		summarizeBy: none
+		sourceColumn: EsReincidenteAprendiz
+
+	column EsReincidenteAltoAprendiz
+		dataType: int64
+		formatString: 0
+		isHidden
+		summarizeBy: none
+		sourceColumn: EsReincidenteAltoAprendiz
+
+	column EsAlertaDesercionAprendiz
+		dataType: int64
+		formatString: 0
+		isHidden
+		summarizeBy: none
+		sourceColumn: EsAlertaDesercionAprendiz
+
+	column NivelRiesgoAprendiz
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: NivelRiesgoAprendiz
+
+	column TieneDocumentoAprendiz
+		dataType: int64
+		formatString: 0
+		isHidden
+		summarizeBy: none
+		sourceColumn: TieneDocumentoAprendiz
+
+	column Anio
+		dataType: int64
+		formatString: 0
+		isHidden
+		summarizeBy: none
+		sourceColumn: Anio
+
+	column Mes
+		dataType: int64
+		formatString: 0
+		isHidden
+		summarizeBy: none
+		sourceColumn: Mes
+
+	partition FACT_INASISTENCIAS = m
+		mode: import
+		source =
+			let
+				Origen = Csv.Document(File.Contents(RutaDatos & "\FACT_INASISTENCIAS.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				Encabezados = Table.PromoteHeaders(Origen, [PromoteAllScalars=true]),
+				Tipos = Table.TransformColumnTypes(Encabezados,{{"InasistenciaID", type text}, {"Fecha", type date}, {"FechaFin", type date}, {"FichaID", type text}, {"AprendizID", type text}, {"ProgramaID", type text}, {"Instructor", type text}, {"CantidadHoras", Int64.Type}, {"DiasCubiertos", Int64.Type}, {"EsOutlierHoras", Int64.Type}, {"JustificacionOriginal", type text}, {"CategoriaJustificacion", type text}, {"TipoJustificacion", type text}, {"ConfianzaClasificacion", type text}, {"RequiereRevision", Int64.Type}, {"ReglaClasificacion", type text}, {"TieneSoporte", Int64.Type}, {"EsRetardo", Int64.Type}, {"EsAusencia", Int64.Type}, {"EsJustificada", Int64.Type}, {"EsNoJustificada", Int64.Type}, {"EsSinInformacion", Int64.Type}, {"EsReincidenteAprendiz", Int64.Type}, {"EsReincidenteAltoAprendiz", Int64.Type}, {"EsAlertaDesercionAprendiz", Int64.Type}, {"NivelRiesgoAprendiz", type text}, {"TieneDocumentoAprendiz", Int64.Type}, {"Anio", Int64.Type}, {"Mes", Int64.Type}}),
+				Decimales = Table.TransformColumns(Tipos,{
+					{"HorasPorDia", each if _ = null then null else if Text.Trim(_) = "" then null else Number.FromText(Text.Trim(_), "en-US"), type number}
+				})
+			in
+				Decimales

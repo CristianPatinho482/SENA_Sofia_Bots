@@ -49,7 +49,7 @@ MODULE_PATH = (
 MAX_REINTENTOS_CREDENCIALES = 3
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Define parametros configurables sin tocar el codigo del bot."""
     load_env_file()
     default_output_dir = Path(
@@ -118,7 +118,7 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Descarga el reporte pero no ejecuta el limpiador FSM.",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def build_target_path(output_dir: Path, fecha_inicio: str, fecha_fin: str) -> Path:
@@ -247,9 +247,9 @@ def _descargar_una_vez(
             session.close()
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> Path | None:
     """Orquesta configuracion, credenciales, descarga, limpieza y registro."""
-    args = parse_args()
+    args = parse_args(argv)
     output_dir = ensure_output_dir(args.salida)
     control = ExcelControlLog(output_dir / DEFAULT_LOG_NAME, key_column="REPORTE")
     report_key = f"inasistencias:{args.fecha_inicio}:{args.fecha_fin}"
@@ -263,7 +263,7 @@ def main() -> None:
 
     if credentials is None:
         print("\nEjecucion cancelada por el usuario.")
-        return
+        return None
 
     intento_credenciales = 0
     while True:
@@ -285,7 +285,7 @@ def main() -> None:
             nuevas = ask_credentials(usuario_inicial=credentials.usuario)
             if nuevas is None:
                 print("\nEjecucion cancelada por el usuario.")
-                return
+                return None
             save_credentials(nuevas)
             credentials = nuevas
         except Exception as exc:
@@ -301,6 +301,8 @@ def main() -> None:
 
     if args.suspender_al_final and saved_path is not None:
         suspend_windows(args.espera_suspension)
+
+    return saved_path
 
 
 if __name__ == "__main__":

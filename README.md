@@ -11,8 +11,13 @@ Base modular para bots de Sena Sofia Plus.
 - `sofia_bots/control.py`: bitacora Excel para evitar duplicados y registrar errores.
 - `sofia_bots/credential_store.py`: guarda y reutiliza credenciales en `.env`.
 - `sofia_bots/inasistencias_cleaner.py`: limpieza FSM del consolidado y salida lista para Power BI.
+- `sofia_bots/config.py`: lectura, validacion y escritura atomica de `config.json`.
+- `sofia_bots/scheduler_manager.py`: tarea diaria de Windows, estado y ejecucion automatizada.
+- `sofia_bots/dashboard_pipeline.py`: despliegue del PBIP, ETL, portales e historico diario.
+- `sofia_bots/daily_job.py`: rutina diaria con reintentos 5/15/30 y log rotativo.
 - `sofia_bots/multi.py`: utilidad simple para repartir tareas entre varios bots/hilos.
 - `bots/descargar_inasistencias.py`: primer bot modular para descargar el consolidado de inasistencias.
+- `dashboard/`: PBIP, modelo TMDL, reporte PBIR, ETL y portales HTML consolidados.
 
 ## Credenciales
 
@@ -30,6 +35,8 @@ es dejar que el propio bot las guarde en `.env` la primera vez.
 2. Ingresa tu documento y contrasena en el cuadro que aparece.
 3. El bot escribe `SOFIA_USUARIO` y `SOFIA_PASSWORD` en `.env` y no vuelve a
    pedirlas en las siguientes ejecuciones.
+4. En esa misma ejecucion se crea `<Escritorio>\Inasistencias`, se copia el
+   tablero Power BI y se registra la tarea diaria (ver *Tablero de inasistencias*).
 
 Vuelve a ejecutarlo con el cuadro solo si SENA Sofia Plus te obliga a cambiar la
 contrasena. El bot detecta el rechazo del ingreso y te la pide de nuevo; la clave
@@ -275,9 +282,156 @@ Notas operativas:
 python -m sofia_bots.inasistencias_cleaner "C:\Ruta\Inasistencias.xls"
 ```
 
+## Tablero de inasistencias (Power BI)
+
+El proyecto del tablero `Inasistencias Sofía Plus` se consolido en `dashboard/`.
+Incluye el ETL del modelo estrella, el modelo TMDL, el reporte PBIR de seis
+páginas, el portal HTML agregado y el portal local con la consulta nominal. No
+incluye la API, Azure Static Web Apps, SharePoint ni GitHub Pages.
+
+### Primera ejecución y despliegue
+
+La primera vez que ejecutas el botón interactivo (o el `.exe`):
+
+1. Se crea `<Escritorio>\Inasistencias` si no existe.
+2. Se copia el PBIP, el modelo y el reporte a
+   `<Escritorio>\Inasistencias\Dashboard`.
+3. Se ajustan las rutas `RutaDatos` y `RutaDatosRestringidos` del TMDL a esa
+   carpeta.
+4. Se registra la tarea diaria de Windows con la hora de `config.json`.
+5. Se piden las credenciales solo si faltan en `.env`.
+6. Al terminar la descarga se ejecuta el ETL y se generan los portales.
+
+Si Sofía Plus pide cambiar la contraseña, vuelve a ejecutar el botón o el
+lanzador y escribe la clave nueva. La tarea diaria no abre cuadros de diálogo: si
+las credenciales faltan o son rechazadas, falla rápido y lo registra.
+
+### Estructura de la carpeta
+
+```text
+<Escritorio>\Inasistencias\
+  Inasistencias.xls                  Reporte limpio que consume el tablero
+  control_inasistencias.xlsx         Bitácora del bot
+  Abrir Dashboard Power BI.bat       Abre el PBIP
+  historico\
+    Inasistencias_AAAAMMDD.xls       Copia diaria (últimos 30 por defecto)
+  Dashboard\
+    Reporte_Inasistencias_ASTIN.pbip
+    CaracterizacionAprendicesASTIN.SemanticModel\
+    CaracterizacionAprendicesASTIN.Report\
+    data\processed\                  CSV del modelo estrella
+    data\restricted\                 Dimensión nominal (PII, solo local)
+    outputs\                         Portales HTML
+    estado_actualizacion.json        Último corte y resultados
+    LEEME.txt
+```
+
+### Actualización diaria automática
+
+El módulo `sofia_bots/scheduler_manager.py` usa el Programador de tareas de
+Windows (`schtasks` y, si falla, `Register-ScheduledTask`). La rutina completa
+está en `sofia_bots/daily_job.py`:
+
+- Ejecuta el bot en modo `headless` (configurable).
+- Guarda una copia diaria en `historico\`.
+- Ejecuta el ETL y los portales del tablero.
+- Reintenta a los 5, 15 y 30 minutos ante fallos de red, navegador o servidor.
+- No reintenta credenciales inválidas, cuentas bloqueadas ni cancelaciones.
+- Escribe `logs\ejecucion_diaria.log` (rotativo, 2 MB x 5).
+
+La configuración vive en `config.json`, que se crea en la primera ejecución con
+estos valores (la plantilla de referencia es `config.example.json`):
+
+```json
+{
+  "modo_diario_activo": true,
+  "hora_ejecucion": "13:00",
+  "ruta_destino": "",
+  "reintentos_minutos": [5, 15, 30],
+  "headless": true,
+  "nombre_tarea": "SOFIABOT_Inasistencias_Diaria",
+  "dashboard_habilitado": true,
+  "generar_portal_local": true,
+  "conservar_historico_dias": 30,
+  "zona_horaria": "SA Pacific Standard Time"
+}
+```
+
+`ruta_destino` vacío significa detección automática del Escritorio (respetando
+OneDrive). `INASISTENCIAS_SALIDA` tiene prioridad sobre ese valor.
+
+Comandos de consola:
+
+```powershell
+# Ver estado de la tarea y la última actualización
+python test_scheduler.py
+
+# Cambiar la hora y reprogramar
+python test_scheduler.py --programar 06:30
+
+# Desactivar la tarea diaria
+python test_scheduler.py --cancelar
+
+# Probar la rutina completa sin esperar reintentos
+python test_scheduler.py --simular --sin-reintentos
+
+# Reprocesar el tablero sin descargar de Sofía Plus
+python test_scheduler.py --solo-dashboard
+```
+
+La tarea ejecuta `ejecutar_inasistencias_diaria.bat`. El lanzador
+`ejecutar_inasistencias_programada.bat` se conserva para ejecutar solo el bot.
+El `.exe` de PyInstaller no puede ejecutar los scripts del tablero por sí solo:
+para actualizar el dashboard necesita `.venv\Scripts\python.exe` en la raíz del
+proyecto o la variable `SOFIABOT_PYTHON` apuntando a un Python con `pandas`,
+`openpyxl` y `xlrd`.
+
+### Refresco de Power BI
+
+Power BI Desktop no se refresca solo porque cambien los CSV. Después de cada
+ejecución diaria:
+
+1. Abre `Reporte_Inasistencias_ASTIN.pbip` (o `Abrir Dashboard Power BI.bat`).
+2. Usa **Inicio > Actualizar**.
+3. Guarda si quieres conservar la vista.
+
+La automatización deja el aviso en `estado_actualizacion.json` y en el log. No
+se automatizan clics de Power BI Desktop.
+
+### Uso manual del tablero
+
+```powershell
+# Copiar el PBIP al Escritorio sin ejecutar el bot
+python -m sofia_bots.dashboard_pipeline --desplegar
+
+# Regenerar CSV y portales desde el archivo ya descargado
+python -m sofia_bots.dashboard_pipeline --actualizar
+
+# Regenerar el ETL en la carpeta del repositorio (desarrollo)
+python dashboard\scripts\01_etl_modelo_estrella.py
+```
+
+### Privacidad
+
+`Dashboard\data\restricted` y los portales `outputs\portal_local*` contienen
+nombres de aprendices. Están excluidos de Git y no deben compartirse ni
+publicarse. El portal agregado no incluye datos personales. Los datos del
+tablero se regeneran localmente en cada ejecución; no se versionan.
+
+
+
 ## Integracion con Power BI y Power Automate
 
-El proyecto incluye dos plantillas de flujo, la consulta M del reporte y los
+Hay dos caminos de Power BI:
+
+- **Tablero consolidado (recomendado):** el PBIP de `dashboard/` se despliega en
+  `<Escritorio>\Inasistencias\Dashboard`. La rutina diaria actualiza los CSV y
+  los portales; el modelo se refresca manualmente con **Inicio > Actualizar**.
+- **Reporte simple v2:** un `.pbix` que lee `Inasistencias.xls` con la consulta
+  M de `power_bi\consulta_inasistencias.pq`. Sirve si no necesitas las seis
+  páginas del tablero consolidado.
+
+El proyecto tambien incluye dos plantillas de flujo de Power Automate y los
 lanzadores que ejecutan los flujos de escritorio:
 
 ```text
@@ -286,9 +440,10 @@ power_automate\flujo_2_programado_1300.json
 power_bi\consulta_inasistencias.pq
 ejecutar_inasistencias.bat
 ejecutar_inasistencias_programada.bat
+ejecutar_inasistencias_diaria.bat
 ```
 
-Resumen del flujo:
+Resumen del flujo con Power Automate:
 
 1. El usuario pulsa el boton del reporte en Power BI.
 2. Power Automate ejecuta el flujo de escritorio que corre
@@ -296,9 +451,12 @@ Resumen del flujo:
 3. La primera vez el bot pide credenciales y las guarda en `.env`.
 4. El bot descarga, limpia y reemplaza
    `<Escritorio>\Inasistencias\Inasistencias.xls`.
-5. Power BI lee ese archivo y muestra los datos actualizados.
-6. Todos los dias a la 1:00 p.m. (hora Colombia) el segundo flujo ejecuta
-   `ejecutar_inasistencias_programada.bat` sin intervencion del usuario.
+5. Si el reporte es el `.pbix` simple, usa **Inicio > Actualizar** para leer el
+   archivo nuevo. Si es el tablero consolidado, ejecuta
+   `ejecutar_inasistencias_diaria.bat` o espera la tarea diaria y luego refresca
+   el PBIP.
+6. Todos los dias a la 1:00 p.m. (hora Colombia) el segundo flujo puede ejecutar
+   `ejecutar_inasistencias_diaria.bat` sin intervencion del usuario.
 
 Texto sugerido junto al boton del reporte:
 
@@ -325,15 +483,16 @@ usan **Ejecutar aplicacion** con **Esperar a que termine: Si**:
 | Flujo de escritorio | Aplicacion | Directorio de trabajo |
 | --- | --- | --- |
 | `SOFIABOT - Inasistencias interactivo` | `ejecutar_inasistencias.bat` | raiz del proyecto |
-| `SOFIABOT - Inasistencias programado` | `ejecutar_inasistencias_programada.bat` | raiz del proyecto |
+| `SOFIABOT - Inasistencias programado` | `ejecutar_inasistencias_diaria.bat` | raiz del proyecto |
 
 Opcional: si el codigo de salida es distinto de 0, registrar un error en el
 flujo.
 
-> El lanzador programado escribe su log en
-> `logs\inasistencias_programada_AAAAMMDD.log` y no abre el cuadro de
-> credenciales: si `.env` no existe o esta incompleto, termina con error. Por eso
-> la primera ejecucion se hace con el boton o con el `.bat` interactivo.
+> El lanzador diario escribe su log en `logs\ejecucion_diaria.log` y no abre el
+> cuadro de credenciales: si `.env` no existe o esta incompleto, termina con
+> error. Por eso la primera ejecucion se hace con el boton o con el `.bat`
+> interactivo. `ejecutar_inasistencias_programada.bat` sigue disponible si solo
+> quieres descargar el reporte, sin actualizar el tablero.
 
 ### Flujo 1: boton de Power BI
 
@@ -350,7 +509,11 @@ Si prefieres pegar la definicion, abre el flujo, usa **Peek code** y reemplaza
 el objeto `definition` por el de `flujo_1_boton_powerbi.json`. Ajusta
 `DesktopFlowId` al ID real del flujo de escritorio.
 
-### Flujo 2: actualizacion diaria a la 1:00 p.m.
+### Flujo 2: actualizacion diaria fija a las 13:00 (alternativa)
+
+La via recomendada es la tarea de Windows de *Actualización diaria automática*,
+porque permite cambiar la hora desde `config.json`. Esta plantilla de Power
+Automate conserva la hora fija de las 13:00.
 
 1. **Crear > Flujo de nube programado**.
 2. Frecuencia **Dia**, intervalo **1**, zona horaria
@@ -364,9 +527,14 @@ el objeto `definition` por el de `flujo_1_boton_powerbi.json`. Ajusta
 > Power Automate no ejecuta archivos locales directamente: siempre lo hace a
 > traves de un flujo de escritorio en una maquina registrada. Si no tienes
 > maquina unattended, usa el Programador de tareas de Windows con
-> `ejecutar_inasistencias_programada.bat`.
+> `ejecutar_inasistencias_diaria.bat` o con `python test_scheduler.py
+> --programar HH:MM`.
 
-### Ajustar el .pbix
+### Ajustar el .pbix simple (opcional)
+
+> Esta seccion aplica al `Reporte personalizado inasistencias Sofía v2.pbix`,
+> que lee el `.xls` con una consulta M. El tablero consolidado usa el PBIP de
+> `dashboard/` y no necesita este ajuste.
 
 La consulta actual del reporte debe apuntar a la nueva ruta y **no** debe hacer
 `Table.Skip(1)`, porque el archivo limpio ya trae una sola fila de encabezados.
@@ -404,7 +572,8 @@ Para agregar el boton de actualizacion:
 
 - **No aparece el boton en Power BI:** el visual Power Automate necesita que el
   flujo exista y que el reporte se haya publicado con la conexion correcta.
-- **El flujo programado falla:** revisa `logs\inasistencias_programada_*.log`.
+- **La tarea diaria falla:** revisa `logs\ejecucion_diaria.log`; si usas el
+  lanzador antiguo (solo bot), revisa `logs\inasistencias_programada_*.log`.
 - **Sofia Plus pide cambiar la contrasena:** ejecuta el boton interactivo,
   ingresa la clave nueva y se guardara en `.env`.
 - **La maquina estaba apagada a la 1:00 p.m.:** Power Automate no ejecuta el
@@ -569,18 +738,9 @@ El JSON se puede consumir desde Power BI si se quiere otro tablero.
 
 ## Programador de tareas de Windows
 
-### Actualizacion diaria a la 1:00 p.m.
-
-La forma recomendada es el flujo de Power Automate descrito en la seccion
-*Integracion con Power BI y Power Automate*. Si prefieres el Programador de
-tareas de Windows, crea una tarea diaria a las 13:00 con:
-
-- Programa: `C:\Users\capatino\Documents\Software con códex\ejecutar_inasistencias_programada.bat`
-- Argumentos: dejar vacio
-- Iniciar en: `C:\Users\capatino\Documents\Software con códex`
-
-Ese lanzador no abre cuadros de credenciales: usa las claves guardadas en
-`.env`. Deja el equipo encendido y con sesion iniciada.
+La tarea diaria recomendada (bot + tablero) se describe en *Actualización diaria
+automática*, dentro de la sección del tablero. Las variantes siguientes sirven
+para ejecutar solo el bot o para flujos manuales.
 
 ### Ejecutar y suspender el equipo al finalizar
 

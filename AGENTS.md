@@ -5,24 +5,28 @@ Guia operativa para agentes de IA que trabajen en este repositorio.
 ## Proposito
 
 Automatizar la descarga, limpieza y publicacion del **Consolidado de
-Inasistencias** de SENA Sofia Plus para el reporte de Power BI "Reporte
-personalizado inasistencias Sofia v2".
+Inasistencias** de SENA Sofia Plus, y actualizar el **tablero Power BI** de
+caracterizacion de aprendices del Centro ASTIN. El activo principal es el
+proyecto PBIP de `dashboard/`; el reporte simple "Reporte personalizado
+inasistencias Sofia v2" sigue disponible como alternativa.
 
 Flujo de extremo a extremo:
 
 ```text
-Power BI (boton / Power Automate)
+Power BI (boton / Power Automate) o tarea diaria de Windows
   -> bot interactivo (solo primera vez o cambio de clave)
-  -> Power Automate Desktop ejecuta el .bat
   -> Playwright navega Sofia Plus y descarga Inasistencias.xls
   -> limpiador FSM deja 10 columnas limpias
   -> <Escritorio>\Inasistencias\Inasistencias.xls
-  -> Power BI lee ese archivo
+  -> copia diaria en historico\
+  -> ETL genera el modelo estrella en Dashboard\data\processed
+  -> portales HTML en Dashboard\outputs
+  -> Power BI abre el PBIP y se refresca con Inicio > Actualizar
 ```
 
-La actualizacion diaria de las 13:00 se ejecuta con
-`ejecutar_inasistencias_programada.bat` desde Power Automate o el Programador de
-tareas de Windows.
+La actualizacion diaria se ejecuta con `ejecutar_inasistencias_diaria.bat`
+(registrado por `sofia_bots/scheduler_manager.py`), desde el Programador de
+tareas de Windows o desde Power Automate.
 
 ## Comandos utiles
 
@@ -42,6 +46,18 @@ python -m bots.descargar_inasistencias --pedir-credenciales --forzar-credenciale
 # Limpiar un archivo ya descargado
 python -m sofia_bots.inasistencias_cleaner "C:\Ruta\Inasistencias.xls"
 
+# Desplegar el tablero en el Escritorio
+python -m sofia_bots.dashboard_pipeline --desplegar
+
+# Actualizar CSV y portales desde Inasistencias.xls
+python -m sofia_bots.dashboard_pipeline --actualizar
+
+# Automatizacion diaria
+python test_scheduler.py
+python test_scheduler.py --programar 13:00
+python test_scheduler.py --cancelar
+python test_scheduler.py --simular --sin-reintentos
+
 # Pruebas
 python -m unittest discover -s tests -v
 Push-Location "Proyecto Limpiador Inasistencias"
@@ -60,7 +76,7 @@ crear_ejecutable_sofiabot.bat
 ```text
 bots/
   descargar_inasistencias.py      Orquestador: credenciales, descarga, limpieza.
-  sofiabot_inasistencias_app.py   Entrada grafica (Tk) del boton.
+  sofiabot_inasistencias_app.py   Entrada grafica (Tk), despliegue y tablero.
 
 sofia_bots/
   settings.py               Rutas, .env, credenciales y Escritorio real.
@@ -73,10 +89,25 @@ sofia_bots/
   inasistencias_cleaner.py  Limpiador FSM integrado (10 columnas).
   control.py                Log de control en Excel.
   power.py                  Suspension de Windows.
+  config.py                 config.json: validacion, rutas y escritura atomica.
+  scheduler_manager.py      Tarea diaria de Windows, estado y ejecucion.
+  dashboard_pipeline.py     Despliegue PBIP, ETL, portales e historico.
+  daily_job.py              Rutina diaria con reintentos y log rotativo.
+
+dashboard/
+  Reporte_Inasistencias_ASTIN.pbip   Punto de entrada Power BI.
+  CaracterizacionAprendicesASTIN.SemanticModel/  Modelo TMDL.
+  CaracterizacionAprendicesASTIN.Report/         Reporte PBIR (6 paginas).
+  scripts/01..04,12         ETL, modelo, reporte y portales.
+  scripts/rutas.py          Rutas por variables de entorno.
+  scripts/configurar_modelo.py  Ajusta RutaDatos del TMDL.
+  web/assets/aggregate.js   Agregacion de la pagina 05.
+  tools/chartjs/            Chart.js local.
+  docs/                     Modelo, medidas y portal local.
 
 power_automate/             Plantillas de los dos flujos.
-power_bi/                   Consulta M para el .pbix.
-tests/                      Pruebas de integracion del limpiador.
+power_bi/                   Consulta M para el .pbix simple.
+tests/                      Pruebas de integracion y del scheduler.
 reportes/                   Dashboard HTML/JSON generado.
 ```
 
@@ -110,10 +141,19 @@ Identificacion Aprendiz, Fecha Inicio, Fecha Fin, Cant.horas, Justificacion
 - Salida por defecto: `<Escritorio>\Inasistencias\Inasistencias.xls`
   (se detecta el Escritorio real desde el registro de Windows; respeta OneDrive).
 - Se puede sobrescribir con `--salida` o con `INASISTENCIAS_SALIDA` en `.env`.
-- El log del lanzador programado queda en `logs\inasistencias_programada_AAAAMMDD.log`.
+- Tablero desplegado: `<Escritorio>\Inasistencias\Dashboard`.
+- CSV procesados: `Dashboard\data\processed`; PII: `Dashboard\data\restricted`.
+- Portales: `Dashboard\outputs\portal_astin.html` y `portal_local_completo.html`.
+- Historico: `<Escritorio>\Inasistencias\historico\Inasistencias_AAAAMMDD.xls`.
+- `config.json` se crea en la primera ejecución; `config.example.json` es la
+  plantilla de referencia y `config.json` esta en `.gitignore`.
+- El log de la rutina diaria queda en `logs\ejecucion_diaria.log` (rotativo).
+- El log del lanzador antiguo (solo bot) queda en
+  `logs\inasistencias_programada_AAAAMMDD.log`.
 - El bot grafico escribe diagnostico en `logs\sofiabot_app.log`.
-- Si el `.exe` esta dentro de `dist`, reutiliza el `.env` y `logs` de la raiz
-  del proyecto. Si se copia fuera del proyecto, usa su propia carpeta.
+- Si el `.exe` esta dentro de `dist`, reutiliza el `.env`, `config.json` y `logs`
+  de la raiz del proyecto. Si se copia fuera del proyecto, usa su propia carpeta.
+  Para actualizar el tablero necesita `.venv` o `SOFIABOT_PYTHON`.
 - El archivo de control queda en la carpeta de salida como `control_inasistencias.xlsx`.
 
 ## Reglas para cambios

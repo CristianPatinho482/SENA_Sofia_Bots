@@ -1,0 +1,4 @@
+expression RutaDatos = "C:\Users\capatino\Documents\Inasistencias Sofía Plus\data\processed" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	annotation PBI_ResultType = Text
+expression RutaDatosRestringidos = "C:\Users\capatino\Documents\Inasistencias Sofía Plus\data\restricted" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	annotation PBI_ResultType = Text

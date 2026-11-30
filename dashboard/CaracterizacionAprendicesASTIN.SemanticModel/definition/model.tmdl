@@ -1,0 +1,11 @@
+model CaracterizacionAprendicesASTIN
+	culture: es-CO
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: es-CO
+
+ref table DIM_CALENDARIO
+ref table DIM_APRENDIZ
+ref table DIM_FICHA
+ref table DIM_PROGRAMA
+ref table FACT_INASISTENCIAS
+	annotation __PBI_TimeIntelligenceEnabled = 0

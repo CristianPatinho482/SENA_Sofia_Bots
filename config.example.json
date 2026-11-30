@@ -1,0 +1,12 @@
+{
+  "modo_diario_activo": true,
+  "hora_ejecucion": "13:00",
+  "ruta_destino": "",
+  "reintentos_minutos": [5, 15, 30],
+  "headless": true,
+  "nombre_tarea": "SOFIABOT_Inasistencias_Diaria",
+  "dashboard_habilitado": true,
+  "generar_portal_local": true,
+  "conservar_historico_dias": 30,
+  "zona_horaria": "SA Pacific Standard Time"
+}

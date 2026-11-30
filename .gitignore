@@ -12,3 +12,12 @@ node_modules/
 control_*.xlsx
 *.xls
 outputs/
+config.json
+*.pbix
+dashboard/data/
+dashboard/github-pages/
+dashboard/index.html
+dashboard/web/index.html
+**/.pbi/
+dashboard/**/cache.abf
+dashboard/**/localSettings.json
