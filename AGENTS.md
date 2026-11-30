@@ -174,6 +174,8 @@ Identificacion Aprendiz, Fecha Inicio, Fecha Fin, Cant.horas, Justificacion
 ## Documentacion relacionada
 
 - `README.md`: uso, limpieza, dashboard y ajustes de navegacion.
+- `docs/Manual_de_Usuario.md`: manual de usuario del bot, el tablero y la
+  automatizacion diaria.
 - `docs/Caracteristicas_bot_software_profesional.docx`: criterios de calidad que
   debe cumplir un bot profesional (alcance, modularidad, robustez, seguridad).
 - `power_automate/LEEME.md`: indice de las plantillas de flujo; la guia completa

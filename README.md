@@ -2,6 +2,14 @@
 
 Base modular para bots de Sena Sofia Plus.
 
+## Documentacion
+
+- `docs/Manual_de_Usuario.md`: manual para operar el bot, el tablero y la
+  automatizacion diaria (primera ejecucion, configuracion, seguridad y
+  solucion de problemas).
+- `README.md`: guia tecnica completa (este archivo).
+- `AGENTS.md`: resumen operativo para agentes de IA.
+
 ## Modulos creados
 
 - `sofia_bots/settings.py`: configuracion, credenciales por variables de entorno y carpetas.
