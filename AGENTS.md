@@ -156,6 +156,59 @@ Identificacion Aprendiz, Fecha Inicio, Fecha Fin, Cant.horas, Justificacion
   Para actualizar el tablero necesita `.venv` o `SOFIABOT_PYTHON`.
 - El archivo de control queda en la carpeta de salida como `control_inasistencias.xlsx`.
 
+## Paquete portatil (entrega)
+
+Se arma en `dist\entrega\SOFIABOT_Inasistencias` y se entrega como
+`dist\entrega\SOFIABOT_Inasistencias.zip`; `dist/` esta en `.gitignore`. El
+equipo destino no necesita Python instalado ni este repositorio.
+
+Contenido minimo:
+
+```text
+SOFIABOT_Inasistencias_Completo.exe   Bot con interfaz y modo --diario
+Abrir SOFIABOT.bat                    Inicio interactivo
+ejecutar_inasistencias_diaria.bat     Accion de la tarea de Windows
+runtime\                              Python 3.14 embeddable + pandas/openpyxl/xlrd
+dashboard\                            PBIP, modelo, reporte, scripts y portales
+config.example.json
+Manual_de_Usuario.docx
+LEEME.txt
+```
+
+Regeneracion:
+
+1. Ejecutar `crear_ejecutable_sofiabot.bat` (incluye
+   `--hidden-import sofia_bots.daily_job`) y copiar el `.exe` al paquete.
+2. Descomprimir `python-3.14.5-embed-amd64.zip` en `runtime\`.
+3. Editar `runtime\python314._pth` con este contenido:
+
+   ```text
+   python314.zip
+   .
+   Lib\site-packages
+   ..\dashboard\scripts
+
+   import site
+   ```
+
+   `..\dashboard\scripts` es obligatorio: el runtime embebido es aislado e
+   ignora `PYTHONPATH`, y los scripts del tablero hacen `from rutas import ...`.
+4. Instalar las dependencias del tablero con el ABI correcto:
+
+   ```powershell
+   .venv\Scripts\python.exe -m pip install --target `
+     dist\entrega\SOFIABOT_Inasistencias\runtime\Lib\site-packages `
+     --platform win_amd64 --python-version 3.14 --implementation cp --abi cp314 `
+     --only-binary=:all: pandas openpyxl xlrd
+   ```
+
+5. Copiar `dashboard\` sin `data`, `outputs`, `__pycache__`, `.pbi` ni `*.pbix`.
+6. Generar el manual con `.venv\Scripts\python.exe tools\generar_manual_docx.py`
+   y copiar `docs\Manual_de_Usuario.docx` al paquete.
+7. No incluir `.env`, `config.json`, `logs`, `*.xls`, PII ni el portal nominal.
+8. Probar `--diario --estado`, el ETL con `runtime\python.exe` y comprimir con
+   `ZipFile.CreateFromDirectory(..., includeBaseDirectory: true)`.
+
 ## Reglas para cambios
 
 - No romper la ruta ni el nombre que consume Power BI: `Inasistencias.xls`.

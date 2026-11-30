@@ -60,13 +60,18 @@ def python_para_dashboard() -> Path:
     if venv_python.exists():
         return venv_python
 
+    # Paquete portatil: runtime propio junto al ejecutable.
+    runtime_python = PROJECT_ROOT / "runtime" / "python.exe"
+    if runtime_python.exists():
+        return runtime_python
+
     if not getattr(sys, "frozen", False):
         return Path(sys.executable)
 
     raise DashboardError(
-        "No se encontró .venv\\Scripts\\python.exe. El tablero necesita Python "
-        "con pandas, openpyxl y xlrd para actualizar los CSV. Ejecute el bot "
-        "desde la carpeta del proyecto o defina SOFIABOT_PYTHON."
+        "No se encontró un Python para el tablero. Se buscó .venv\\Scripts\\python.exe "
+        "y runtime\\python.exe. Ejecute el bot desde la carpeta del proyecto, use el "
+        "paquete portatil o defina SOFIABOT_PYTHON."
     )
 
 

@@ -7,6 +7,8 @@ Base modular para bots de Sena Sofia Plus.
 - `docs/Manual_de_Usuario.md`: manual para operar el bot, el tablero y la
   automatizacion diaria (primera ejecucion, configuracion, seguridad y
   solucion de problemas).
+- `docs/Manual_de_Usuario.docx`: version Word del manual, pensada para personal
+  no tecnico. Se regenera con `tools/generar_manual_docx.py`.
 - `README.md`: guia tecnica completa (este archivo).
 - `AGENTS.md`: resumen operativo para agentes de IA.
 
@@ -26,6 +28,43 @@ Base modular para bots de Sena Sofia Plus.
 - `sofia_bots/multi.py`: utilidad simple para repartir tareas entre varios bots/hilos.
 - `bots/descargar_inasistencias.py`: primer bot modular para descargar el consolidado de inasistencias.
 - `dashboard/`: PBIP, modelo TMDL, reporte PBIR, ETL y portales HTML consolidados.
+
+## Paquete portatil para otros equipos
+
+El producto listo para instalar se arma en
+`dist\entrega\SOFIABOT_Inasistencias` (carpeta ignorada por Git). No necesita
+Python instalado, ni el codigo fuente, ni acceso a este repositorio.
+
+| Archivo o carpeta | Para que sirve |
+| --- | --- |
+| `SOFIABOT_Inasistencias_Completo.exe` | Bot con interfaz y modo `--diario`. |
+| `Abrir SOFIABOT.bat` | Inicia el bot y define el Python del tablero. |
+| `ejecutar_inasistencias_diaria.bat` | Lanzador que usa el Programador de tareas. |
+| `runtime\` | Python 3.14 embebido con pandas, openpyxl y xlrd. |
+| `dashboard\` | PBIP, modelo, reporte, scripts y portales. |
+| `config.example.json` | Plantilla de configuracion. |
+| `Manual_de_Usuario.docx` | Manual para personal no tecnico. |
+| `LEEME.txt` | Resumen de uso y ubicacion de archivos. |
+
+Instalacion en el equipo destino:
+
+1. Copie la carpeta completa (no solo el `.exe`) a `C:\` y renómbrela a
+   `SOFIABOT`; el ejecutable debe quedar directamente en `C:\SOFIABOT`.
+2. Abra `Abrir SOFIABOT.bat` y escriba el usuario y la contrasena de Sofia Plus.
+3. Deje que termine. El bot crea `<Escritorio>\Inasistencias`, despliega el
+   tablero y registra la tarea `SOFIABOT_Inasistencias_Diaria`.
+4. Para actualizar Power BI, abra el PBIP y use Inicio > Actualizar.
+
+El ZIP de entrega se genera con:
+
+```powershell
+[IO.Compression.ZipFile]::CreateFromDirectory(
+  (Resolve-Path "dist\entrega\SOFIABOT_Inasistencias").Path,
+  (Join-Path (Resolve-Path "dist\entrega").Path "SOFIABOT_Inasistencias.zip"),
+  [IO.Compression.CompressionLevel]::Optimal,
+  $true
+)
+```
 
 ## Credenciales
 

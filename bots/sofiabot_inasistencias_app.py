@@ -199,4 +199,13 @@ def run_app() -> None:
 
 
 if __name__ == "__main__":
+    # Modo sin interfaz para la tarea diaria del paquete portatil:
+    #   SOFIABOT_Inasistencias_Completo.exe --diario [--estado|--sin-reintentos|...]
+    if "--diario" in sys.argv[1:]:
+        from sofia_bots.daily_job import main as daily_main
+
+        _configurar_diagnostico()
+        argumentos = [arg for arg in sys.argv[1:] if arg != "--diario"]
+        raise SystemExit(daily_main(argumentos))
+
     run_app()

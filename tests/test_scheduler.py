@@ -156,6 +156,17 @@ class EntornoTest(unittest.TestCase):
         ruta = dashboard_pipeline.python_para_dashboard()
         self.assertTrue(ruta.exists(), ruta)
 
+    def test_usa_runtime_portatil_si_no_hay_venv(self):
+        with tempfile.TemporaryDirectory() as temp:
+            raiz = Path(temp)
+            runtime = raiz / "runtime" / "python.exe"
+            runtime.parent.mkdir()
+            runtime.write_text("", encoding="utf-8")
+            with patch.object(dashboard_pipeline, "PROJECT_ROOT", raiz), patch.object(
+                dashboard_pipeline.sys, "frozen", True, create=True
+            ), patch.dict(os.environ, {"SOFIABOT_PYTHON": ""}):
+                self.assertEqual(dashboard_pipeline.python_para_dashboard(), runtime)
+
 
 class ProgramacionTest(unittest.TestCase):
     """La ruta del lanzador no debe partirse en la accion de la tarea."""
